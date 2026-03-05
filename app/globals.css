@@ -1,0 +1,31 @@
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@200;300;400&display=swap');
+
+:root {
+  --bg: #FAFAF7;
+  --bg-alt: #F5F0EB;
+  --surface: #FFFFFF;
+  --text: #1A1A1A;
+  --text-muted: #8A8580;
+  --accent: #C4A265;
+  --accent-light: #D4B67A;
+  --border: #E0DDD8;
+  --border-light: #EEEBE6;
+}
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { scroll-behavior: auto; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--accent);
+  color: white;
+}

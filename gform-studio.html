@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>G-Form Studio — Arquitectura · Interiorismo · Diseño 3D | Santiago, Chile</title>
+<meta name="description" content="G-Form Studio. Diseño arquitectónico residencial, interiorismo retail para grandes marcas como Falabella y Ripley, y creación de figuras 3D en Santiago, Chile.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@200;300;400&display=swap" rel="stylesheet">
+
+<!-- Three.js & GSAP -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+<style>
+:root {
+  --bg: #080808;
+  --bg2: #0d0d0d;
+  --surface: #111111;
+  --border: rgba(255,255,255,0.06);
+  --text: #f5f2ec;
+  --muted: #555;
+  --gold: #d4a843;
+  --gold2: #f0c060;
+  --accent: #1a1a1a;
+  --green: #3ddc84;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior: auto; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  overflow-x: hidden;
+  cursor: none;
+}
+
+/* ── CURSOR ── */
+#cur { position:fixed; width:6px; height:6px; background:var(--gold); border-radius:50%; pointer-events:none; z-index:9999; transform:translate(-50%,-50%); transition:width .15s,height .15s; }
+#cur-ring { position:fixed; width:40px; height:40px; border:1px solid rgba(212,168,67,0.4); border-radius:50%; pointer-events:none; z-index:9998; transform:translate(-50%,-50%); transition:width .3s,height .3s; }
+
+/* ── LOADER ── */
+#loader {
+  position:fixed; inset:0; background:var(--bg); z-index:1000;
+  display:flex; align-items:center; justify-content:center; flex-direction:column;
+}
+.loader-logo {
+  font-family:'Syne',sans-serif; font-weight:800; font-size:48px;
+  color:var(--text); letter-spacing:-0.02em;
+  overflow:hidden;
+}
+.loader-logo span { color:var(--gold); }
+.loader-bar-wrap { width:200px; height:1px; background:rgba(255,255,255,0.1); margin-top:32px; overflow:hidden; }
+.loader-bar { height:100%; width:0%; background:var(--gold); transition:width .05s; }
+.loader-num { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); margin-top:16px; letter-spacing:0.2em; }
+
+/* ── NAV ── */
+nav {
+  position:fixed; top:0; left:0; right:0; z-index:100;
+  padding:28px 56px;
+  display:flex; align-items:center; justify-content:space-between;
+  border-bottom:1px solid transparent;
+  transition:border-color .4s, background .4s, padding .4s;
+}
+nav.scrolled { border-bottom:1px solid var(--border); background:rgba(8,8,8,0.85); backdrop-filter:blur(20px); padding:20px 56px; }
+.nav-logo { font-weight:800; font-size:20px; letter-spacing:-0.01em; color:var(--text); text-decoration:none; }
+.nav-logo span { color:var(--gold); }
+.nav-right { display:flex; align-items:center; gap:48px; }
+.nav-links { display:flex; gap:36px; list-style:none; }
+.nav-links a { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.15em; color:var(--muted); text-decoration:none; text-transform:uppercase; transition:color .3s; }
+.nav-links a:hover { color:var(--gold); }
+.nav-cta { background:var(--gold); color:#000; padding:10px 24px; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.1em; text-transform:uppercase; text-decoration:none; font-weight:400; transition:background .3s; }
+.nav-cta:hover { background:var(--gold2); }
+
+/* ── HERO ── */
+.hero {
+  position:relative; height:100vh; min-height:700px;
+  display:flex; flex-direction:column; justify-content:flex-end;
+  padding:0 56px 72px;
+  overflow:hidden;
+}
+
+/* Three.js canvas */
+#hero-canvas {
+  position:absolute; inset:0;
+  width:100%; height:100%;
+  z-index:0;
+}
+
+/* Grain overlay */
+.grain {
+  position:fixed; inset:0; z-index:1;
+  pointer-events:none; opacity:0.03;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+}
+
+.hero-content { position:relative; z-index:5; max-width:900px; }
+
+.hero-eyebrow {
+  display:flex; align-items:center; gap:16px; margin-bottom:28px;
+  opacity:0; transform:translateY(20px);
+}
+.hero-eyebrow-dot { width:6px; height:6px; background:var(--gold); border-radius:50%; }
+.hero-eyebrow-text { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.25em; color:var(--muted); text-transform:uppercase; }
+
+.hero-h1 {
+  font-size:clamp(56px, 8.5vw, 120px);
+  font-weight:800;
+  line-height:0.92;
+  letter-spacing:-0.03em;
+  color:var(--text);
+  margin-bottom:36px;
+  opacity:0; transform:translateY(30px);
+}
+.hero-h1 em {
+  font-family:'Instrument Serif',serif;
+  font-style:italic;
+  font-weight:400;
+  color:var(--gold);
+  letter-spacing:-0.02em;
+}
+
+.hero-sub {
+  font-size:15px;
+  color:var(--muted);
+  font-weight:400;
+  line-height:1.7;
+  max-width:480px;
+  margin-bottom:48px;
+  opacity:0; transform:translateY(20px);
+}
+
+.hero-actions {
+  display:flex; align-items:center; gap:24px;
+  opacity:0; transform:translateY(20px);
+}
+.btn-gold { background:var(--gold); color:#000; padding:14px 36px; font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.12em; text-transform:uppercase; text-decoration:none; transition:background .3s, transform .2s; display:inline-block; font-weight:400; }
+.btn-gold:hover { background:var(--gold2); transform:translateY(-2px); }
+.btn-line { color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.12em; text-transform:uppercase; text-decoration:none; display:flex; align-items:center; gap:12px; transition:color .3s; }
+.btn-line::after { content:''; width:32px; height:1px; background:var(--muted); transition:width .3s, background .3s; }
+.btn-line:hover { color:var(--gold); }
+.btn-line:hover::after { width:52px; background:var(--gold); }
+
+/* scroll hint */
+.hero-scroll {
+  position:absolute; bottom:72px; right:56px; z-index:5;
+  display:flex; flex-direction:column; align-items:center; gap:16px;
+  opacity:0;
+}
+.scroll-label { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:0.3em; color:var(--muted); text-transform:uppercase; writing-mode:vertical-rl; }
+.scroll-track { width:1px; height:60px; background:rgba(255,255,255,0.1); position:relative; overflow:hidden; }
+.scroll-track::after { content:''; position:absolute; top:-60px; left:0; width:1px; height:60px; background:var(--gold); animation:scrollDown 2s 2s infinite; }
+@keyframes scrollDown { to { top:120px; } }
+
+/* ── TOGGLE 2D/3D ── */
+.toggle-section {
+  position:relative; height:100vh; background:var(--bg2);
+  display:flex; align-items:center; justify-content:center;
+  overflow:hidden;
+}
+#view-canvas { position:absolute; inset:0; width:100%; height:100%; z-index:1; }
+
+.toggle-ui {
+  position:absolute; z-index:10;
+  display:flex; flex-direction:column; align-items:center; gap:24px;
+}
+.toggle-label { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.25em; color:var(--muted); text-transform:uppercase; }
+.toggle-switch {
+  display:flex; background:rgba(255,255,255,0.04); border:1px solid var(--border);
+  border-radius:2px; overflow:hidden;
+}
+.toggle-btn {
+  padding:12px 32px; font-family:'JetBrains Mono',monospace; font-size:11px;
+  letter-spacing:0.15em; text-transform:uppercase; color:var(--muted);
+  background:transparent; border:none; cursor:none; transition:background .3s, color .3s;
+}
+.toggle-btn.active { background:var(--gold); color:#000; }
+
+.toggle-info {
+  position:absolute; bottom:48px; left:56px; z-index:10;
+}
+.toggle-info-title { font-family:'Instrument Serif',serif; font-style:italic; font-size:28px; color:var(--text); margin-bottom:8px; }
+.toggle-info-sub { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.2em; color:var(--muted); text-transform:uppercase; }
+
+/* ── MARQUEE ── */
+.marquee-wrap { background:var(--gold); padding:14px 0; overflow:hidden; }
+.marquee-track { display:flex; gap:0; animation:marquee 20s linear infinite; }
+.marquee-item { font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.2em; color:#000; text-transform:uppercase; white-space:nowrap; padding:0 40px; flex-shrink:0; }
+.marquee-sep { color:rgba(0,0,0,0.3); margin:0 -16px; }
+@keyframes marquee { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+
+/* ── SERVICES ── */
+.services { padding:140px 56px; }
+.s-header { display:grid; grid-template-columns:1fr 1fr; gap:80px; align-items:end; margin-bottom:100px; }
+.s-tag { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.25em; color:var(--gold); text-transform:uppercase; margin-bottom:20px; }
+.s-title { font-size:clamp(40px,5vw,64px); font-weight:800; line-height:1; letter-spacing:-0.03em; color:var(--text); }
+.s-title em { font-family:'Instrument Serif',serif; font-style:italic; font-weight:400; color:var(--gold); }
+.s-desc { font-size:15px; color:var(--muted); line-height:1.8; font-weight:400; }
+
+.services-list { display:flex; flex-direction:column; gap:1px; }
+.s-item {
+  background:var(--surface);
+  padding:52px 56px;
+  display:grid; grid-template-columns:80px 1fr auto;
+  gap:48px; align-items:center;
+  cursor:none; transition:background .4s;
+  position:relative; overflow:hidden;
+}
+.s-item::after {
+  content:''; position:absolute; left:0; top:0; bottom:0;
+  width:2px; background:var(--gold);
+  transform:scaleY(0); transform-origin:bottom;
+  transition:transform .5s cubic-bezier(0.16,1,0.3,1);
+}
+.s-item:hover { background:var(--accent); }
+.s-item:hover::after { transform:scaleY(1); }
+
+.s-num { font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--muted); font-weight:300; }
+.s-body {}
+.s-name { font-size:26px; font-weight:700; color:var(--text); letter-spacing:-0.02em; margin-bottom:10px; transition:color .3s; }
+.s-item:hover .s-name { color:var(--gold); }
+.s-detail { font-size:13px; color:var(--muted); line-height:1.7; max-width:520px; }
+.s-tags { display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; }
+.s-tag-pill { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:0.1em; color:var(--muted); border:1px solid rgba(255,255,255,0.08); padding:4px 12px; text-transform:uppercase; transition:border-color .3s, color .3s; }
+.s-item:hover .s-tag-pill { border-color:rgba(212,168,67,0.3); color:var(--gold); }
+.s-arrow { font-size:24px; color:var(--muted); transition:color .3s, transform .3s; }
+.s-item:hover .s-arrow { color:var(--gold); transform:translate(4px,-4px); }
+
+/* ── STATS ── */
+.stats { padding:80px 56px; border-top:1px solid var(--border); border-bottom:1px solid var(--border); display:grid; grid-template-columns:repeat(4,1fr); }
+.stat { padding:48px 40px; border-right:1px solid var(--border); }
+.stat:last-child { border-right:none; }
+.stat-num { font-size:64px; font-weight:800; letter-spacing:-0.04em; color:var(--text); line-height:1; margin-bottom:8px; }
+.stat-num span { color:var(--gold); }
+.stat-label { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.2em; color:var(--muted); text-transform:uppercase; }
+
+/* ── AI SECTION ── */
+.ai-sec { padding:140px 56px; background:var(--bg2); position:relative; overflow:hidden; }
+.ai-sec-inner { display:grid; grid-template-columns:1fr 1.2fr; gap:100px; align-items:center; }
+.ai-left {}
+.ai-features { margin-top:52px; display:flex; flex-direction:column; gap:0; }
+.ai-feat { padding:28px 0; border-bottom:1px solid var(--border); display:grid; grid-template-columns:48px 1fr; gap:24px; cursor:none; transition:padding-left .3s; }
+.ai-feat:hover { padding-left:8px; }
+.ai-feat-n { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--gold); padding-top:4px; }
+.ai-feat-t { font-size:17px; font-weight:600; color:var(--text); margin-bottom:6px; letter-spacing:-0.01em; }
+.ai-feat-d { font-size:13px; color:var(--muted); line-height:1.7; }
+
+.ai-right {}
+.ai-terminal {
+  background:#0a0a0a; border:1px solid rgba(212,168,67,0.2);
+  font-family:'JetBrains Mono',monospace;
+  overflow:hidden;
+}
+.ai-term-bar { background:#141414; padding:14px 20px; display:flex; align-items:center; gap:8px; border-bottom:1px solid rgba(255,255,255,0.05); }
+.term-dot { width:10px; height:10px; border-radius:50%; }
+.term-title { font-size:10px; letter-spacing:0.15em; color:var(--muted); margin-left:8px; text-transform:uppercase; }
+.ai-term-body { padding:28px; }
+.term-line { font-size:12px; line-height:1.9; display:block; }
+.term-prompt { color:#555; }
+.term-cmd { color:var(--gold); }
+.term-out { color:rgba(245,242,236,0.6); }
+.term-out.dim { color:#333; }
+.term-ok { color:var(--green); }
+.term-cursor { display:inline-block; width:8px; height:14px; background:var(--gold); vertical-align:middle; animation:blink 1s infinite; }
+@keyframes blink { 0%,49%{opacity:1} 50%,100%{opacity:0} }
+
+.ai-renders { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
+.ai-render { background:#111; aspect-ratio:16/9; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.04); position:relative; overflow:hidden; }
+.ai-render::before { content:''; position:absolute; inset:0; background:linear-gradient(135deg, rgba(212,168,67,0.06) 0%, transparent 70%); }
+.ai-render-num { font-family:'JetBrains Mono',monospace; font-size:9px; color:rgba(212,168,67,0.3); letter-spacing:0.2em; text-transform:uppercase; }
+.ai-render.selected { border-color:rgba(212,168,67,0.4); }
+.ai-render.selected .ai-render-num { color:var(--gold); }
+
+/* ── PROCESS ── */
+.process { padding:140px 56px; }
+.p-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:2px; margin-top:80px; }
+.p-step { background:var(--surface); padding:48px 36px; position:relative; }
+.p-step-n { font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.2em; color:var(--gold); margin-bottom:24px; }
+.p-step-line { width:32px; height:2px; background:var(--gold); margin-bottom:24px; }
+.p-step-t { font-size:20px; font-weight:700; color:var(--text); margin-bottom:12px; letter-spacing:-0.01em; }
+.p-step-d { font-size:13px; color:var(--muted); line-height:1.7; }
+
+/* ── BRANDS ── */
+.brands { padding:80px 56px; border-top:1px solid var(--border); }
+.brands-inner { display:flex; align-items:center; justify-content:space-between; }
+.brands-label { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:0.3em; color:#333; text-transform:uppercase; }
+.brands-list { display:flex; gap:64px; align-items:center; }
+.brand { font-family:'Syne',sans-serif; font-weight:700; font-size:18px; color:#222; letter-spacing:0.05em; text-transform:uppercase; transition:color .3s; cursor:none; }
+.brand:hover { color:var(--gold); }
+
+/* ── CONTACT ── */
+.contact { padding:140px 56px; display:grid; grid-template-columns:1fr 1fr; gap:120px; background:var(--bg2); }
+.c-info {}
+.c-details { margin-top:48px; display:flex; flex-direction:column; gap:24px; }
+.c-row { display:grid; grid-template-columns:90px 1fr; gap:24px; }
+.c-k { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.2em; color:var(--gold); text-transform:uppercase; padding-top:2px; }
+.c-v { font-size:15px; color:var(--text); font-weight:400; }
+
+.c-form { display:flex; flex-direction:column; gap:28px; }
+.f-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.f-field { display:flex; flex-direction:column; gap:10px; }
+.f-label { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:0.25em; color:#444; text-transform:uppercase; }
+.f-input { background:transparent; border:none; border-bottom:1px solid rgba(255,255,255,0.08); padding:12px 0; font-family:'Syne',sans-serif; font-size:14px; font-weight:400; color:var(--text); outline:none; transition:border-color .3s; }
+.f-input:focus { border-color:var(--gold); }
+.f-input::placeholder { color:#333; }
+select.f-input { cursor:none; }
+textarea.f-input { min-height:90px; resize:none; }
+.f-submit { background:var(--gold); color:#000; padding:16px 44px; font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.15em; text-transform:uppercase; border:none; cursor:none; align-self:flex-start; font-weight:400; transition:background .3s, transform .2s; }
+.f-submit:hover { background:var(--gold2); transform:translateY(-2px); }
+
+/* ── FOOTER ── */
+footer { background:var(--bg); border-top:1px solid var(--border); padding:40px 56px; display:flex; align-items:center; justify-content:space-between; }
+.f-logo { font-weight:800; font-size:18px; letter-spacing:-0.01em; color:var(--text); }
+.f-logo span { color:var(--gold); }
+.f-copy { font-family:'JetBrains Mono',monospace; font-size:10px; color:#333; letter-spacing:0.1em; }
+.f-links { display:flex; gap:28px; }
+.f-links a { font-family:'JetBrains Mono',monospace; font-size:10px; color:#333; text-decoration:none; letter-spacing:0.1em; text-transform:uppercase; transition:color .3s; }
+.f-links a:hover { color:var(--gold); }
+
+/* reveal */
+.reveal { opacity:0; transform:translateY(32px); transition:opacity .8s cubic-bezier(0.16,1,0.3,1), transform .8s cubic-bezier(0.16,1,0.3,1); }
+.reveal.visible { opacity:1; transform:none; }
+.reveal-delay-1 { transition-delay:.1s; }
+.reveal-delay-2 { transition-delay:.2s; }
+.reveal-delay-3 { transition-delay:.3s; }
+
+@media(max-width:1024px){
+  nav{padding:20px 24px;} nav.scrolled{padding:16px 24px;}
+  .hero{padding:0 24px 60px;}
+  .hero-scroll{right:24px;}
+  .services,.ai-sec,.process,.contact,.brands{padding:80px 24px;}
+  .s-header{grid-template-columns:1fr;gap:24px;}
+  .s-item{grid-template-columns:60px 1fr;gap:24px;}
+  .s-arrow{display:none;}
+  .ai-sec-inner{grid-template-columns:1fr;gap:48px;}
+  .p-grid{grid-template-columns:1fr 1fr;gap:2px;}
+  .stats{grid-template-columns:1fr 1fr;}
+  .contact{grid-template-columns:1fr;gap:60px;}
+  .brands-inner{flex-direction:column;gap:32px;align-items:flex-start;}
+  .brands-list{gap:32px;flex-wrap:wrap;}
+  .nav-links{display:none;}
+  footer{flex-direction:column;gap:16px;text-align:center;}
+}
+</style>
+</head>
+<body>
+
+<div class="grain"></div>
+<div id="cur"></div>
+<div id="cur-ring"></div>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="loader-logo">G<span>-</span>FORM</div>
+  <div class="loader-bar-wrap"><div class="loader-bar" id="loader-bar"></div></div>
+  <div class="loader-num" id="loader-num">0%</div>
+</div>
+
+<!-- NAV -->
+<nav id="nav">
+  <a href="#" class="nav-logo">G<span>-</span>FORM<span style="color:var(--muted);font-weight:400;font-size:14px;margin-left:6px;">STUDIO</span></a>
+  <div class="nav-right">
+    <ul class="nav-links">
+      <li><a href="#servicios">Servicios</a></li>
+      <li><a href="#proceso">Proceso</a></li>
+      <li><a href="#tech">IA + Tech</a></li>
+      <li><a href="#contacto">Contacto</a></li>
+    </ul>
+    <a href="#contacto" class="nav-cta">Cotizar proyecto</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <canvas id="hero-canvas"></canvas>
+  <div class="hero-content">
+    <div class="hero-eyebrow">
+      <div class="hero-eyebrow-dot"></div>
+      <span class="hero-eyebrow-text">Santiago, Chile — Arquitectura & Diseño</span>
+    </div>
+    <h1 class="hero-h1">Diseño que<br>define <em>espacios</em><br>reales</h1>
+    <p class="hero-sub">Arquitectura residencial, interiorismo retail para grandes marcas y creación de figuras 3D. Proyectamos, visualizamos y ejecutamos.</p>
+    <div class="hero-actions">
+      <a href="#contacto" class="btn-gold">Iniciar proyecto</a>
+      <a href="#servicios" class="btn-line">Ver servicios</a>
+    </div>
+  </div>
+  <div class="hero-scroll" id="hero-scroll">
+    <span class="scroll-label">scroll</span>
+    <div class="scroll-track"></div>
+  </div>
+</section>
+
+<!-- 2D / 3D INTERACTIVE -->
+<section class="toggle-section" id="vista3d">
+  <canvas id="view-canvas"></canvas>
+  <div class="toggle-ui">
+    <span class="toggle-label">Vista del proyecto</span>
+    <div class="toggle-switch">
+      <button class="toggle-btn active" id="btn2d" onclick="setView('2d')">2D Plano</button>
+      <button class="toggle-btn" id="btn3d" onclick="setView('3d')">3D Render</button>
+    </div>
+  </div>
+  <div class="toggle-info">
+    <div class="toggle-info-title" id="view-title">Plano arquitectónico</div>
+    <div class="toggle-info-sub" id="view-sub">Vista técnica — planta baja</div>
+  </div>
+</section>
+
+<!-- MARQUEE -->
+<div class="marquee-wrap">
+  <div class="marquee-track">
+    <span class="marquee-item">Diseño Arquitectónico <span class="marquee-sep">✦</span></span>
+    <span class="marquee-item">Interiorismo Retail <span class="marquee-sep">✦</span></span>
+    <span class="marquee-item">Figuras & Modelado 3D <span class="marquee-sep">✦</span></span>
+    <span class="marquee-item">Santiago Chile <span class="marquee-sep">✦</span></span>
+    <span class="marquee-item">Falabella · Ripley <span class="marquee-sep">✦</span></span>
+    <span class="marquee-item">Renders Fotorrealistas <span class="marquee-sep">✦</span></span>
+    <span class="marquee-item">Diseño de Interiores <span class="marquee-sep">✦</span></span>
+    <span class="marquee-item">Diseño Arquitectónico <span class="marquee-sep">✦</span></span>
+    <span class="marquee-item">Interiorismo Retail <span class="marquee-sep">✦</span></span>
+    <span class="marquee-item">Figuras & Modelado 3D <span class="marquee-sep">✦</span></span>
+    <span class="marquee-item">Santiago Chile <span class="marquee-sep">✦</span></span>
+    <span class="marquee-item">Falabella · Ripley <span class="marquee-sep">✦</span></span>
+    <span class="marquee-item">Renders Fotorrealistas <span class="marquee-sep">✦</span></span>
+    <span class="marquee-item">Diseño de Interiores <span class="marquee-sep">✦</span></span>
+  </div>
+</div>
+
+<!-- SERVICES -->
+<section class="services" id="servicios">
+  <div class="s-header reveal">
+    <div>
+      <p class="s-tag">Lo que hacemos</p>
+      <h2 class="s-title">Tres disciplinas,<br>una <em>visión</em></h2>
+    </div>
+    <p class="s-desc">Desde el diseño de una propiedad residencial hasta el espacio de una marca en retail. Cada proyecto se ejecuta con precisión técnica y criterio creativo.</p>
+  </div>
+  <div class="services-list">
+    <div class="s-item reveal">
+      <span class="s-num">01</span>
+      <div class="s-body">
+        <div class="s-name">Diseño Arquitectónico</div>
+        <div class="s-detail">Proyectamos propiedades desde la idea inicial hasta la entrega: planos constructivos, renders fotorrealistas e integración de herramientas IA para visualización inmediata del espacio residencial o comercial.</div>
+        <div class="s-tags">
+          <span class="s-tag-pill">Planos</span><span class="s-tag-pill">Renders 3D</span><span class="s-tag-pill">Visualización IA</span><span class="s-tag-pill">Residencial</span><span class="s-tag-pill">Comercial</span>
+        </div>
+      </div>
+      <span class="s-arrow">↗</span>
+    </div>
+    <div class="s-item reveal reveal-delay-1">
+      <span class="s-num">02</span>
+      <div class="s-body">
+        <div class="s-name">Interiorismo Retail</div>
+        <div class="s-detail">Diseñamos y ejecutamos secciones de marca dentro de grandes tiendas por departamento. Creamos la experiencia completa: mobiliario personalizado, circulación, identidad visual e instalación en tienda.</div>
+        <div class="s-tags">
+          <span class="s-tag-pill">Falabella</span><span class="s-tag-pill">Ripley</span><span class="s-tag-pill">Mobiliario Custom</span><span class="s-tag-pill">Ejecución</span><span class="s-tag-pill">Retail Chile</span>
+        </div>
+      </div>
+      <span class="s-arrow">↗</span>
+    </div>
+    <div class="s-item reveal reveal-delay-2">
+      <span class="s-num">03</span>
+      <div class="s-body">
+        <div class="s-name">Figuras & Modelado 3D</div>
+        <div class="s-detail">Creamos figuras y esculturas con precisión técnica: desde coleccionables de personajes icónicos hasta piezas funcionales para instalaciones comerciales, exhibición y proyectos industriales de alto detalle.</div>
+        <div class="s-tags">
+          <span class="s-tag-pill">Figuras IP</span><span class="s-tag-pill">Esculturas</span><span class="s-tag-pill">Piezas Custom</span><span class="s-tag-pill">Prototipado</span><span class="s-tag-pill">Alta fidelidad</span>
+        </div>
+      </div>
+      <span class="s-arrow">↗</span>
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="stats">
+  <div class="stat reveal"><div class="stat-num">60<span>+</span></div><div class="stat-label">Proyectos entregados</div></div>
+  <div class="stat reveal reveal-delay-1"><div class="stat-num">8<span>+</span></div><div class="stat-label">Años de experiencia</div></div>
+  <div class="stat reveal reveal-delay-2"><div class="stat-num">12<span>+</span></div><div class="stat-label">Marcas retail</div></div>
+  <div class="stat reveal reveal-delay-3"><div class="stat-num">3<span>D</span></div><div class="stat-label">Disciplinas integradas</div></div>
+</div>
+
+<!-- AI SECTION -->
+<section class="ai-sec" id="tech">
+  <div class="ai-sec-inner">
+    <div class="ai-left reveal">
+      <p class="s-tag">Tecnología aplicada</p>
+      <h2 class="s-title">Diseño<br>aumentado con <em>IA</em></h2>
+      <div class="ai-features">
+        <div class="ai-feat">
+          <span class="ai-feat-n">01</span>
+          <div>
+            <div class="ai-feat-t">Visualización instantánea</div>
+            <p class="ai-feat-d">Subimos fotos del espacio y generamos renders con distintos estilos en segundos, reduciendo ciclos de revisión con el cliente al mínimo.</p>
+          </div>
+        </div>
+        <div class="ai-feat">
+          <span class="ai-feat-n">02</span>
+          <div>
+            <div class="ai-feat-t">Planos inteligentes</div>
+            <p class="ai-feat-d">Generación asistida de layouts para espacios residenciales y comerciales, con propuestas de circulación y mobiliario optimizadas por IA.</p>
+          </div>
+        </div>
+        <div class="ai-feat">
+          <span class="ai-feat-n">03</span>
+          <div>
+            <div class="ai-feat-t">Render desde boceto</div>
+            <p class="ai-feat-d">Transformamos bocetos y modelos 3D en imágenes de presentación fotorrealistas para propuestas, licitaciones y entrega al cliente.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ai-right reveal reveal-delay-1">
+      <div class="ai-terminal">
+        <div class="ai-term-bar">
+          <div class="term-dot" style="background:#ff5f57"></div>
+          <div class="term-dot" style="background:#febc2e"></div>
+          <div class="term-dot" style="background:#28c840"></div>
+          <span class="term-title">G-Form · AI Render Engine</span>
+        </div>
+        <div class="ai-term-body">
+          <span class="term-line"><span class="term-prompt">$</span> <span class="term-cmd">gform render --project "Sección LEVIS"</span></span>
+          <span class="term-line"><span class="term-out">→ Espacio: 48m² · Doble altura · Parque Arauco</span></span>
+          <span class="term-line"><span class="term-out">→ Estilo: Industrial moderno, iluminación cálida</span></span>
+          <span class="term-line"><span class="term-out dim">→ Generando variaciones...</span></span>
+          <span class="term-line"><span class="term-ok">✓ 4 variantes generadas en 3.2s</span></span>
+          <div class="ai-renders">
+            <div class="ai-render"><span class="ai-render-num">Variante A</span></div>
+            <div class="ai-render"><span class="ai-render-num">Variante B</span></div>
+            <div class="ai-render"><span class="ai-render-num">Variante C</span></div>
+            <div class="ai-render selected"><span class="ai-render-num">✦ Seleccionada</span></div>
+          </div>
+          <span class="term-line" style="margin-top:12px"><span class="term-prompt">$</span> <span class="term-cursor"></span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PROCESS -->
+<section class="process" id="proceso">
+  <div class="s-header reveal">
+    <div>
+      <p class="s-tag">Cómo trabajamos</p>
+      <h2 class="s-title">Del brief a la<br><em>entrega</em> final</h2>
+    </div>
+  </div>
+  <div class="p-grid">
+    <div class="p-step reveal"><div class="p-step-n">01</div><div class="p-step-line"></div><div class="p-step-t">Brief & Diagnóstico</div><p class="p-step-d">Reunión inicial para entender el proyecto, el espacio, la marca y los objetivos. Levantamiento técnico si es necesario.</p></div>
+    <div class="p-step reveal reveal-delay-1"><div class="p-step-n">02</div><div class="p-step-line"></div><div class="p-step-t">Concepto & Renders</div><p class="p-step-d">Desarrollamos la propuesta de diseño con visualizaciones IA y renders para validar la dirección creativa antes de avanzar.</p></div>
+    <div class="p-step reveal reveal-delay-2"><div class="p-step-n">03</div><div class="p-step-line"></div><div class="p-step-t">Planos & Documentación</div><p class="p-step-d">Planos técnicos, especificaciones de materiales, listado de mobiliario y coordinación con proveedores en Chile.</p></div>
+    <div class="p-step reveal reveal-delay-3"><div class="p-step-n">04</div><div class="p-step-line"></div><div class="p-step-t">Ejecución & Entrega</div><p class="p-step-d">Supervisión de obra o fabricación, instalación y entrega final con todo el material de presentación al cliente.</p></div>
+  </div>
+</section>
+
+<!-- BRANDS -->
+<div class="brands reveal">
+  <div class="brands-inner">
+    <span class="brands-label">Marcas con las que hemos trabajado</span>
+    <div class="brands-list">
+      <span class="brand">Falabella</span>
+      <span class="brand">Ripley</span>
+      <span class="brand">Levi's</span>
+      <span class="brand">Paris</span>
+      <span class="brand">Mall Plaza</span>
+    </div>
+  </div>
+</div>
+
+<!-- CONTACT -->
+<section class="contact" id="contacto">
+  <div class="c-info reveal">
+    <p class="s-tag">Trabajemos juntos</p>
+    <h2 class="s-title">¿Tienes un<br>proyecto en<br><em>mente</em>?</h2>
+    <div class="c-details">
+      <div class="c-row"><span class="c-k">Ciudad</span><span class="c-v">Santiago, Chile</span></div>
+      <div class="c-row"><span class="c-k">Email</span><span class="c-v">hola@gform.studio</span></div>
+      <div class="c-row"><span class="c-k">WhatsApp</span><span class="c-v">+56 9 XXXX XXXX</span></div>
+    </div>
+  </div>
+  <form class="c-form reveal reveal-delay-1" onsubmit="return false">
+    <div class="f-row">
+      <div class="f-field"><label class="f-label">Nombre</label><input type="text" class="f-input" placeholder="Tu nombre"></div>
+      <div class="f-field"><label class="f-label">Email</label><input type="email" class="f-input" placeholder="tu@email.com"></div>
+    </div>
+    <div class="f-field">
+      <label class="f-label">Tipo de proyecto</label>
+      <select class="f-input">
+        <option value="">Selecciona una opción</option>
+        <option>Diseño arquitectónico residencial</option>
+        <option>Interiorismo retail / marcas</option>
+        <option>Figuras y modelado 3D</option>
+        <option>Consulta general</option>
+      </select>
+    </div>
+    <div class="f-field"><label class="f-label">Mensaje</label><textarea class="f-input" placeholder="Cuéntame de tu proyecto..."></textarea></div>
+    <button type="submit" class="f-submit">Enviar consulta →</button>
+  </form>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="f-logo">G<span style="color:var(--gold)">-</span>FORM STUDIO</div>
+  <p class="f-copy">© 2025 G-Form Studio — Santiago, Chile</p>
+  <div class="f-links">
+    <a href="#">Instagram</a>
+    <a href="#">Behance</a>
+    <a href="#">LinkedIn</a>
+  </div>
+</footer>
+
+<script>
+// ── CURSOR ──
+const cur = document.getElementById('cur');
+const ring = document.getElementById('cur-ring');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{ mx=e.clientX; my=e.clientY; cur.style.left=mx+'px'; cur.style.top=my+'px'; });
+(function anim(){ rx+=(mx-rx)*.1; ry+=(my-ry)*.1; ring.style.left=rx+'px'; ring.style.top=ry+'px'; requestAnimationFrame(anim); })();
+document.querySelectorAll('a,button,.s-item,.brand,.toggle-btn').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{ cur.style.width='14px'; cur.style.height='14px'; ring.style.width='56px'; ring.style.height='56px'; });
+  el.addEventListener('mouseleave',()=>{ cur.style.width='6px'; cur.style.height='6px'; ring.style.width='40px'; ring.style.height='40px'; });
+});
+
+// ── LOADER ──
+let pct=0;
+const bar=document.getElementById('loader-bar');
+const num=document.getElementById('loader-num');
+const iv=setInterval(()=>{
+  pct+=Math.random()*18;
+  if(pct>100)pct=100;
+  bar.style.width=pct+'%';
+  num.textContent=Math.floor(pct)+'%';
+  if(pct>=100){
+    clearInterval(iv);
+    setTimeout(()=>{
+      const loader=document.getElementById('loader');
+      loader.style.opacity='0'; loader.style.transition='opacity .6s';
+      setTimeout(()=>{ loader.style.display='none'; initHero(); }, 600);
+    },300);
+  }
+},60);
+
+// ── NAV SCROLL ──
+const nav=document.getElementById('nav');
+window.addEventListener('scroll',()=>{ nav.classList.toggle('scrolled',window.scrollY>60); });
+
+// ── REVEAL ──
+const obs=new IntersectionObserver(entries=>{
+  entries.forEach((e,i)=>{ if(e.isIntersecting) setTimeout(()=>e.target.classList.add('visible'),i*80); });
+},{threshold:.1});
+document.querySelectorAll('.reveal').forEach(el=>obs.observe(el));
+
+// ── SMOOTH SCROLL ──
+document.querySelectorAll('a[href^="#"]').forEach(a=>{
+  a.addEventListener('click',e=>{
+    const t=document.querySelector(a.getAttribute('href'));
+    if(t){ e.preventDefault(); t.scrollIntoView({behavior:'smooth',block:'start'}); }
+  });
+});
+
+// ── HERO CANVAS — Animated architectural wireframe ──
+function initHero(){
+  const canvas=document.getElementById('hero-canvas');
+  const W=canvas.offsetWidth, H=canvas.offsetHeight;
+  canvas.width=W; canvas.height=H;
+  const ctx=canvas.getContext('2d');
+
+  // Animate hero text
+  gsap.to('.hero-eyebrow',{opacity:1,y:0,duration:.8,delay:.1,ease:'power3.out'});
+  gsap.to('.hero-h1',{opacity:1,y:0,duration:1,delay:.3,ease:'power3.out'});
+  gsap.to('.hero-sub',{opacity:1,y:0,duration:.8,delay:.5,ease:'power3.out'});
+  gsap.to('.hero-actions',{opacity:1,y:0,duration:.8,delay:.7,ease:'power3.out'});
+  gsap.to('#hero-scroll',{opacity:1,duration:.8,delay:1.2,ease:'power2.out'});
+
+  // Draw perspective grid
+  let t=0;
+  function drawGrid(){
+    ctx.clearRect(0,0,W,H);
+    // dark bg gradient
+    const g=ctx.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,'#0a0a0a'); g.addColorStop(1,'#050505');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+    const cx=W*.6, cy=H*.5;
+    const horizon=H*.4;
+    const cols=24, rows=16;
+    const vp={x:cx,y:horizon};
+
+    // animated offset
+    const off=(t*0.3)%( H/(rows) );
+
+    // Perspective grid lines — horizontal
+    for(let r=0;r<=rows;r++){
+      const py=horizon+off+r*(H-horizon)/rows;
+      if(py<horizon||py>H) continue;
+      const alpha=((py-horizon)/(H-horizon))*0.35;
+      ctx.strokeStyle=`rgba(212,168,67,${alpha*0.5})`;
+      ctx.lineWidth=0.5;
+      ctx.beginPath();
+      ctx.moveTo(0,py); ctx.lineTo(W,py);
+      ctx.stroke();
+    }
+
+    // Perspective grid lines — vertical (vanishing to vp)
+    for(let c=0;c<=cols;c++){
+      const bx=(c/cols)*W;
+      const alpha=0.15;
+      ctx.strokeStyle=`rgba(212,168,67,${alpha})`;
+      ctx.lineWidth=0.4;
+      ctx.beginPath();
+      ctx.moveTo(vp.x,vp.y);
+      ctx.lineTo(bx,H);
+      ctx.stroke();
+    }
+
+    // Floating wireframe building outline
+    const bw=260, bh=320;
+    const bx=W*.62-bw/2, by=H*.5-bh/2;
+    const pulse=Math.sin(t*.02)*0.3+0.7;
+
+    // Building walls
+    const walls=[
+      [[bx,by+bh],[bx,by],[bx+bw*.4,by-60],[bx+bw*.4,by+bh-60]],
+      [[bx+bw*.4,by-60],[bx+bw,by-10],[bx+bw,by+bh-10],[bx+bw*.4,by+bh-60]],
+    ];
+    walls.forEach(pts=>{
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0],pts[0][1]);
+      pts.forEach(p=>ctx.lineTo(p[0],p[1]));
+      ctx.closePath();
+      ctx.strokeStyle=`rgba(212,168,67,${0.25*pulse})`;
+      ctx.lineWidth=1;
+      ctx.stroke();
+      ctx.fillStyle='rgba(212,168,67,0.02)';
+      ctx.fill();
+    });
+
+    // Windows
+    const wins=[
+      [bx+20,by+40,50,40],[bx+20,by+110,50,40],[bx+20,by+180,50,40],
+      [bx+100,by+30,50,40],[bx+100,by+100,50,40],[bx+100,by+170,50,40],
+    ];
+    wins.forEach(([wx,wy,ww,wh])=>{
+      ctx.strokeStyle=`rgba(212,168,67,${0.2*pulse})`;
+      ctx.lineWidth=0.5;
+      ctx.strokeRect(wx,wy,ww,wh);
+      ctx.fillStyle=`rgba(212,168,67,${0.03*pulse})`;
+      ctx.fillRect(wx,wy,ww,wh);
+    });
+
+    // Roof lines
+    ctx.beginPath();
+    ctx.moveTo(bx,by);
+    ctx.lineTo(bx+bw*.4,by-60);
+    ctx.lineTo(bx+bw,by-10);
+    ctx.strokeStyle=`rgba(212,168,67,${0.4*pulse})`;
+    ctx.lineWidth=1.5;
+    ctx.stroke();
+
+    // Dimension lines
+    ctx.setLineDash([4,8]);
+    ctx.strokeStyle='rgba(212,168,67,0.12)';
+    ctx.lineWidth=0.5;
+    ctx.beginPath(); ctx.moveTo(bx-24,by); ctx.lineTo(bx-24,by+bh); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx,by+bh+24); ctx.lineTo(bx+bw,by+bh+24); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Corner dots
+    [[bx,by],[bx+bw*.4,by-60],[bx+bw,by-10],[bx,by+bh],[bx+bw,by+bh-10]].forEach(([px,py])=>{
+      ctx.beginPath(); ctx.arc(px,py,3,0,Math.PI*2);
+      ctx.fillStyle=`rgba(212,168,67,${0.6*pulse})`; ctx.fill();
+    });
+
+    // Scan line
+    const scanY=(horizon+(t*0.8)%(H-horizon));
+    const sg=ctx.createLinearGradient(0,scanY-20,0,scanY+20);
+    sg.addColorStop(0,'transparent'); sg.addColorStop(.5,`rgba(212,168,67,0.06)`); sg.addColorStop(1,'transparent');
+    ctx.fillStyle=sg; ctx.fillRect(0,scanY-20,W,40);
+
+    t++; requestAnimationFrame(drawGrid);
+  }
+  drawGrid();
+}
+
+// ── 2D / 3D TOGGLE VIEW ──
+const viewCanvas=document.getElementById('view-canvas');
+let viewMode='2d';
+let viewT=0;
+let scene,camera,renderer,mesh,wireMesh,anim2d3d=0;
+
+function initViewCanvas(){
+  const W=viewCanvas.offsetWidth, H=viewCanvas.offsetHeight;
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(45,W/H,0.1,1000);
+  camera.position.set(0,3,12);
+  camera.lookAt(0,0,0);
+
+  renderer=new THREE.WebGLRenderer({canvas:viewCanvas,antialias:true,alpha:true});
+  renderer.setSize(W,H);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setClearColor(0x0d0d0d,1);
+
+  // Build a simple architectural form: building block
+  const geo=new THREE.BoxGeometry(4,5,3);
+
+  // Solid material (3D mode)
+  const mat=new THREE.MeshPhongMaterial({
+    color:0x1a1510, specular:0xd4a843, shininess:30,
+    transparent:true, opacity:0
+  });
+  mesh=new THREE.Mesh(geo,mat);
+  scene.add(mesh);
+
+  // Wireframe (2D mode)
+  const wgeo=new THREE.EdgesGeometry(geo);
+  const wmat=new THREE.LineBasicMaterial({color:0xd4a843, transparent:true, opacity:1});
+  wireMesh=new THREE.LineSegments(wgeo,wmat);
+  scene.add(wireMesh);
+
+  // Second block (side wing)
+  const geo2=new THREE.BoxGeometry(1.5,3,3);
+  const mat2=new THREE.MeshPhongMaterial({color:0x120f0a, specular:0xd4a843, shininess:20, transparent:true, opacity:0});
+  const mesh2=new THREE.Mesh(geo2,mat2);
+  mesh2.position.set(2.75,-.8,0);
+  scene.add(mesh2);
+  const wgeo2=new THREE.EdgesGeometry(geo2);
+  const wmat2=new THREE.LineBasicMaterial({color:0xd4a843, transparent:true, opacity:1});
+  const wireMesh2=new THREE.LineSegments(wgeo2,wmat2);
+  wireMesh2.position.copy(mesh2.position);
+  scene.add(wireMesh2);
+
+  // Roof
+  const rgeo=new THREE.CylinderGeometry(0,2.9,1.5,4);
+  const rmat=new THREE.MeshPhongMaterial({color:0x0d0b08, specular:0xd4a843, shininess:20, transparent:true, opacity:0});
+  const roofMesh=new THREE.Mesh(rgeo,rmat);
+  roofMesh.position.set(0,3.25,0);
+  roofMesh.rotation.y=Math.PI/4;
+  scene.add(roofMesh);
+  const rwgeo=new THREE.EdgesGeometry(rgeo);
+  const rwmat=new THREE.LineBasicMaterial({color:0xd4a843,transparent:true,opacity:1});
+  const roofWire=new THREE.LineSegments(rwgeo,rwmat);
+  roofWire.position.copy(roofMesh.position);
+  roofWire.rotation.copy(roofMesh.rotation);
+  scene.add(roofWire);
+
+  // Lights
+  const amb=new THREE.AmbientLight(0xffffff,0.3); scene.add(amb);
+  const dir=new THREE.DirectionalLight(0xd4a843,0.8);
+  dir.position.set(5,10,5); scene.add(dir);
+  const fill=new THREE.DirectionalLight(0x4488ff,0.2);
+  fill.position.set(-5,0,-5); scene.add(fill);
+
+  // Grid floor
+  const gridHelper=new THREE.GridHelper(20,20,0x222222,0x1a1a1a);
+  scene.add(gridHelper);
+
+  // Store refs for toggle
+  scene.userData={
+    solids:[mesh,mesh2,roofMesh],
+    wires:[wireMesh,wireMesh2,roofWire]
+  };
+
+  // Animate
+  function renderLoop(){
+    requestAnimationFrame(renderLoop);
+    viewT+=0.008;
+
+    // Gentle orbit
+    if(viewMode==='3d'){
+      camera.position.x=Math.sin(viewT)*10;
+      camera.position.z=Math.cos(viewT)*10;
+      camera.position.y=3+Math.sin(viewT*.5)*.5;
+    } else {
+      // Top-down for 2D
+      camera.position.x+=(0-camera.position.x)*.03;
+      camera.position.y+=(9-camera.position.y)*.03;
+      camera.position.z+=(0-camera.position.z)*.03;
+    }
+    camera.lookAt(0,0,0);
+
+    // Smooth transition based on anim2d3d (0=2d, 1=3d)
+    const target=viewMode==='3d'?1:0;
+    anim2d3d+=(target-anim2d3d)*.04;
+
+    scene.userData.solids.forEach(m=>{ m.material.opacity=anim2d3d*0.9; });
+    scene.userData.wires.forEach(w=>{ w.material.opacity=1-anim2d3d*0.7; });
+
+    renderer.render(scene,camera);
+  }
+  renderLoop();
+
+  window.addEventListener('resize',()=>{
+    const W=viewCanvas.offsetWidth, H=viewCanvas.offsetHeight;
+    camera.aspect=W/H; camera.updateProjectionMatrix();
+    renderer.setSize(W,H);
+  });
+}
+
+function setView(mode){
+  viewMode=mode;
+  document.getElementById('btn2d').classList.toggle('active',mode==='2d');
+  document.getElementById('btn3d').classList.toggle('active',mode==='3d');
+  document.getElementById('view-title').textContent=mode==='2d'?'Plano arquitectónico':'Render 3D';
+  document.getElementById('view-sub').textContent=mode==='2d'?'Vista técnica — planta baja':'Visualización volumétrica';
+}
+
+// Init Three.js after fonts load
+window.addEventListener('load',()=>{
+  setTimeout(initViewCanvas,100);
+});
+</script>
+</body>
+</html>
