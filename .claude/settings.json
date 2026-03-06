@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc --noEmit --pretty)",
+      "Bash(npx sharp-cli --version)",
+      "Bash(npm ls sharp)",
+      "Bash(node -e \"const sharp = require\\(''sharp''\\); sharp\\(''public/brocha.png''\\).metadata\\(\\).then\\(m => console.log\\(JSON.stringify\\(m, null, 2\\)\\)\\)\")",
+      "Bash(node -e \":*)",
+      "Bash(npx sharp-cli -i public/hiperrealistic.png -o public/hiperrealistic.webp --format webp --quality 82 --resize 2048)"
+    ]
+  }
+}

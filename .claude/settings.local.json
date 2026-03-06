@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node -e \"const sharp = require\\(''sharp''\\); sharp\\(''public/hiperrealistic.png''\\).resize\\(2048\\).webp\\({quality:82}\\).toFile\\(''public/hiperrealistic.webp''\\).then\\(i => console.log\\(i\\)\\)\")",
+      "Bash(node -e \"const sharp = require\\(''sharp''\\); sharp\\(''public/hiperrealistic.png''\\).resize\\(2048\\).webp\\({quality:90}\\).toFile\\(''public/hiperrealistic.webp''\\).then\\(i => console.log\\(i\\)\\)\")",
+      "Bash(node -e \"const sharp = require\\(''sharp''\\); sharp\\(''public/hiperrealistic.png''\\).resize\\(2560\\).webp\\({quality:92}\\).toFile\\(''public/hiperrealistic.webp''\\).then\\(i => console.log\\(i\\)\\)\")"
+    ]
+  }
+}

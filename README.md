@@ -29,6 +29,16 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
+## Panel privado de planos
+
+El menú de edición/importación de planos está disponible solo en:
+
+- `/panel/login` (login)
+- `/panel` (workspace privado)
+
+Configura `PANEL_ACCESS_PASSWORD` en tu entorno para definir la contraseña del panel.
+Si no está configurada, se usa fallback `gform-2026` (recomendado cambiarla).
+
 ## Deploy on Vercel
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
