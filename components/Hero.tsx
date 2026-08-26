@@ -16,6 +16,18 @@ const HeroSection = styled.section`
   justify-content: flex-end;
   padding: 0 56px 80px;
   overflow: hidden;
+
+  @media (max-width: 768px) {
+    padding: 0 24px 60px;
+    min-height: 600px;
+  }
+
+  @media (orientation: portrait) {
+    height: auto;
+    min-height: 0;
+    padding-top: 120px;
+    padding-bottom: 48px;
+  }
 `;
 
 const Eyebrow = styled.p`

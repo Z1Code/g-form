@@ -12,6 +12,10 @@ const Section = styled.section`
   padding: 160px 56px 80px;
   max-width: 1400px;
   margin: 0 auto;
+
+  @media (max-width: 768px) {
+    padding: 80px 24px 60px;
+  }
 `;
 
 const Label = styled.p`
@@ -98,6 +102,12 @@ const Footer = styled.footer`
     font-size: 10px;
     color: var(--text-muted);
     letter-spacing: 0.1em;
+  }
+
+  @media (max-width: 768px) {
+    margin-top: 80px;
+    flex-direction: column;
+    gap: 8px;
   }
 `;
 

@@ -19,17 +19,20 @@ gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const Section = styled.section`
   position: relative;
-  height: 400vh;
   background: var(--bg);
 `;
 
 const CanvasWrapper = styled.div`
-  position: sticky;
-  top: 0;
-  height: calc(100vh - 60px);
-  width: 65%;
-  max-width: 1100px;
-  margin: 30px auto 0;
+  position: relative;
+  width: 72vw;
+  height: min(calc(72vw * 11 / 16), calc(100vh - 60px));
+  margin: 0 auto;
+  overflow: hidden;
+
+  @media (max-width: 768px) {
+    width: 94vw;
+    height: min(calc(94vw * 11 / 16), calc(100vh - 60px));
+  }
 `;
 
 const BrushRevealCanvas = styled.canvas`
@@ -50,6 +53,11 @@ const SignatureWrap = styled.div<{ $visible: boolean }>`
   opacity: ${(p) => (p.$visible ? 1 : 0)};
   transform: translateY(${(p) => (p.$visible ? 0 : 10)}px);
   transition: opacity 1s ease-out 0.3s, transform 1s ease-out 0.3s;
+
+  @media (max-width: 768px) {
+    left: 20px;
+    bottom: 60px;
+  }
 `;
 
 const SignatureTitle = styled.h4`
@@ -101,6 +109,11 @@ const Labels = styled.div`
   z-index: 10;
   pointer-events: none;
   text-align: right;
+
+  @media (max-width: 768px) {
+    right: 16px;
+    bottom: 32px;
+  }
 `;
 
 const Label = styled.p`
@@ -139,6 +152,11 @@ const ProgressBar = styled.div<{ $progress: number }>`
     background: var(--accent);
     transition: height 0.1s;
   }
+
+  @media (max-width: 768px) {
+    right: 16px;
+    height: 120px;
+  }
 `;
 
 const ViewLabel = styled.div<{ $progress: number }>`
@@ -148,6 +166,11 @@ const ViewLabel = styled.div<{ $progress: number }>`
   z-index: 10;
   text-align: right;
   pointer-events: none;
+
+  @media (max-width: 768px) {
+    right: 16px;
+    top: calc(50% - 80px);
+  }
 
   span {
     font-family: "JetBrains Mono", monospace;
@@ -179,6 +202,11 @@ const PlanPanel = styled.div`
   background: rgba(250, 248, 244, 0.92);
   backdrop-filter: blur(10px);
   padding: 14px 14px 12px;
+
+  @media (max-width: 768px) {
+    left: 12px;
+    width: min(360px, calc(100vw - 40px));
+  }
 `;
 
 const ImporterWrap = styled.div`
@@ -782,12 +810,15 @@ export default function Scene3D({ adminControls = false }: Scene3DProps) {
     setImportedPlan(plan);
   };
 
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
   useGSAP(
     () => {
       const trigger = ScrollTrigger.create({
-        trigger: sectionRef.current,
-        start: "top top",
-        end: "bottom bottom",
+        trigger: wrapperRef.current,
+        start: "top 24px",
+        end: "+=2000",
+        pin: true,
         scrub: 2.5,
         onUpdate: (self) => {
           setProgress(self.progress);
@@ -829,7 +860,7 @@ export default function Scene3D({ adminControls = false }: Scene3DProps) {
 
   return (
     <Section ref={sectionRef} id="proyectos">
-      <CanvasWrapper>
+      <CanvasWrapper ref={wrapperRef}>
         {adminControls && (
           <>
             <PlanPanel>

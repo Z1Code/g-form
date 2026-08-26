@@ -12,6 +12,14 @@ const Section = styled.section`
   padding: 160px 56px;
   max-width: 1400px;
   margin: 0 auto;
+
+  @media (max-width: 768px) {
+    padding: 80px 24px;
+  }
+
+  @media (orientation: portrait) {
+    padding-top: 24px;
+  }
 `;
 
 const SectionLabel = styled.p`
